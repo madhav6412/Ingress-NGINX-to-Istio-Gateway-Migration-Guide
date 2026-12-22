@@ -117,7 +117,7 @@ make down
 
 | Entrypoint | HTTP | HTTPS | Hostnames | Expected `Server` |
 | --- | --- | --- | --- | --- |
-| Ingress-NGINX (Baseline) | `http://localhost:8080` | `https://localhost:8443` | `app.local`, `echo.local` | `nginx` |
+| Ingress-NGINX (Baseline) | `http://localhost:8080` | `https://localhost:8443` | `app.local`, `echo.local` | omitted (`v1.15.1`) / `nginx` |
 | Istio Gateway (`networking.istio.io/v1`) | `http://localhost:8081` | `https://localhost:8444` | `app.istio.local`, `echo.istio.local`, `app.local`, `echo.local` | `istio-envoy` |
 | Kubernetes Gateway API (`HTTPRoute`, optional) | `http://localhost:8082` | — | `app.gw.local` | `istio-envoy` |
 

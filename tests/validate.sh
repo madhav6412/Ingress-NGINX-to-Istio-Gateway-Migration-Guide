@@ -52,23 +52,21 @@ http_probe() {
   status="$(curl -sS -o "${body}" -D "${hdr}" -w '%{http_code}' -H "Host: ${host}" "${extra_args[@]}" "${url}" 2>/dev/null || true)"
   status="${status:-000}"
   server="$(get_header "${hdr}" "server")"
+  LAST_BODY="$(cat "${body}")"
+  LAST_HEADERS="$(cat "${hdr}")"
+  rm -f "${hdr}" "${body}"
 
   if [[ "${status}" != "${expected_status}" ]]; then
     record_fail "${name}: expected HTTP ${expected_status}, got ${status} (server='${server:-none}')"
-    rm -f "${hdr}" "${body}"
     return 1
   fi
 
   if [[ -n "${expected_server_regex}" && ! "${server}" =~ ${expected_server_regex} ]]; then
     record_fail "${name}: expected Server matching '${expected_server_regex}', got '${server:-none}'"
-    rm -f "${hdr}" "${body}"
     return 1
   fi
 
-  record_pass "${name} (HTTP ${status}, Server: ${server:-none})"
-  LAST_BODY="$(cat "${body}")"
-  LAST_HEADERS="$(cat "${hdr}")"
-  rm -f "${hdr}" "${body}"
+  record_pass "${name} (HTTP ${status}, Server: ${server:-omitted})"
   return 0
 }
 
@@ -77,36 +75,39 @@ LAST_HEADERS=""
 
 validate_baseline() {
   log "--- Validating Baseline: Ingress-NGINX (localhost:${NGINX_HTTP_PORT} / :${NGINX_HTTPS_PORT}) ---"
+  # Note: ingress-nginx controller-v1.15.1 omits the Server header by default
+  # (hardened config), whereas older versions emit "Server: nginx".
+  local nginx_server_re='^(nginx.*)?$'
 
-  http_probe "NGINX HTTP GET /get" "http://127.0.0.1:${NGINX_HTTP_PORT}/get" "app.local" "200" "nginx" || true
+  http_probe "NGINX HTTP GET /get" "http://127.0.0.1:${NGINX_HTTP_PORT}/get" "app.local" "200" "${nginx_server_re}" || true
   if echo "${LAST_BODY}" | jq -e '.url' >/dev/null 2>&1; then
     record_pass "NGINX JSON body contains valid /get payload"
   else
     record_fail "NGINX /get did not return valid JSON payload"
   fi
 
-  http_probe "NGINX path rewrite /api/get -> /get" "http://127.0.0.1:${NGINX_HTTP_PORT}/api/get" "app.local" "200" "nginx" || true
+  http_probe "NGINX path rewrite /api/get -> /get" "http://127.0.0.1:${NGINX_HTTP_PORT}/api/get" "app.local" "200" "${nginx_server_re}" || true
   if echo "${LAST_BODY}" | jq -e '.url | test("/get$")' >/dev/null 2>&1; then
     record_pass "NGINX rewrite stripped /api prefix cleanly"
   else
     record_fail "NGINX rewrite failed (body url: $(echo "${LAST_BODY}" | jq -r '.url // "invalid"' 2>/dev/null || echo 'unparseable'))"
   fi
 
-  http_probe "NGINX echo backend" "http://127.0.0.1:${NGINX_HTTP_PORT}/" "echo.local" "200" "nginx" || true
+  http_probe "NGINX echo backend" "http://127.0.0.1:${NGINX_HTTP_PORT}/" "echo.local" "200" "${nginx_server_re}" || true
   if [[ "${LAST_BODY}" =~ echo-v[12] ]]; then
     record_pass "NGINX routed echo.local to ${LAST_BODY}"
   else
     record_fail "NGINX echo.local returned unexpected body: ${LAST_BODY}"
   fi
 
-  http_probe "NGINX negative test (unknown Host -> 404)" "http://127.0.0.1:${NGINX_HTTP_PORT}/get" "unknown.local" "404" "nginx" || true
+  http_probe "NGINX negative test (unknown Host -> 404)" "http://127.0.0.1:${NGINX_HTTP_PORT}/get" "unknown.local" "404" "${nginx_server_re}" || true
 
   if [[ -f "${CA_CERT}" ]]; then
     http_probe "NGINX HTTPS TLS termination (app.local)" \
       "https://app.local:${NGINX_HTTPS_PORT}/get" \
       "app.local" \
       "200" \
-      "nginx" \
+      "${nginx_server_re}" \
       --cacert "${CA_CERT}" \
       --resolve "app.local:${NGINX_HTTPS_PORT}:127.0.0.1" || true
   else

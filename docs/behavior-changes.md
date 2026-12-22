@@ -3,7 +3,7 @@
 This document summarizes real behavioral differences you will observe when migrating workloads from `kubernetes/ingress-nginx` to Istio's Envoy-based Gateway.
 
 ### 1. Default `Server` Header
-- Ingress-NGINX responds with `Server: nginx`.
+- Ingress-NGINX `controller-v1.15.1` omits the `Server` header by default (hardened configuration; older releases emitted `Server: nginx`).
 - Istio Gateway responds with `server: istio-envoy` (HTTP/2 lowercases header names automatically).
 
 ### 2. TLS Secret Namespace & Protocol Defaults
