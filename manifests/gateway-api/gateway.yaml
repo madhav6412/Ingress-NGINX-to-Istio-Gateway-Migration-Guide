@@ -13,6 +13,9 @@ kind: Gateway
 metadata:
   name: k8s-gateway
   namespace: istio-ingress
+  annotations:
+    # Prevents Istio from reconciling the generated Service back to LoadBalancer.
+    networking.istio.io/service-type: NodePort
 spec:
   gatewayClassName: istio
   listeners:
