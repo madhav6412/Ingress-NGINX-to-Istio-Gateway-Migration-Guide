@@ -1,0 +1,38 @@
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: echo-virtualservice
+  namespace: apps
+spec:
+  hosts:
+    - "echo.istio.local"
+    - "echo.local"
+  gateways:
+    - migration-gateway
+  http:
+    - name: echo-canary
+      match:
+        - uri:
+            prefix: /
+      route:
+        - destination:
+            host: echo.apps.svc.cluster.local
+            subset: v1
+            port:
+              number: 8080
+          weight: 100
+        - destination:
+            host: echo.apps.svc.cluster.local
+            subset: v2
+            port:
+              number: 8080
+          weight: 0
+      headers:
+        response:
+          set:
+            x-edge-controller: istio-gateway
+      timeout: 5s
+      retries:
+        attempts: 2
+        perTryTimeout: 2s
+        retryOn: 5xx,reset,connect-failure

@@ -1,0 +1,58 @@
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: httpbin-virtualservice
+  namespace: apps
+spec:
+  hosts:
+    - "app.istio.local"
+    - "app.local"
+  gateways:
+    - migration-gateway
+  http:
+    - name: api-prefix-rewrite
+      match:
+        - uri:
+            prefix: /api/
+        - uri:
+            exact: /api
+      rewrite:
+        uri: /
+      route:
+        - destination:
+            host: httpbin.apps.svc.cluster.local
+            port:
+              number: 8000
+      headers:
+        request:
+          set:
+            x-migrated-from: ingress-nginx
+        response:
+          set:
+            x-edge-controller: istio-gateway
+      timeout: 10s
+      retries:
+        attempts: 3
+        perTryTimeout: 3s
+        retryOn: 5xx,reset,connect-failure,refused-stream
+    - name: default-route
+      match:
+        - uri:
+            prefix: /
+      route:
+        - destination:
+            host: httpbin.apps.svc.cluster.local
+            port:
+              number: 8000
+      headers:
+        request:
+          set:
+            x-migrated-from: ingress-nginx
+        response:
+          set:
+            x-edge-controller: istio-gateway
+      timeout: 10s
+      retries:
+        attempts: 3
+        perTryTimeout: 3s
+        retryOn: 5xx,reset,connect-failure,refused-stream

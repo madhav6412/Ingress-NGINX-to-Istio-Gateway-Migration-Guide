@@ -1,0 +1,10 @@
+# Used during Phases 2-4 while Ingress-NGINX (non-mesh, plaintext) and
+# Istio Ingress Gateway (mesh, mTLS) both serve traffic to the apps namespace.
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: apps-mtls-policy
+  namespace: apps
+spec:
+  mtls:
+    mode: PERMISSIVE

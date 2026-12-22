@@ -1,0 +1,15 @@
+# Applied in Phase 5 after Ingress-NGINX is decommissioned.
+# Restricts inbound access to workloads in 'apps' exclusively to the
+# Istio Ingress Gateway service account.
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: allow-only-istio-gateway
+  namespace: apps
+spec:
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - cluster.local/ns/istio-system/sa/istio-ingressgateway-service-account

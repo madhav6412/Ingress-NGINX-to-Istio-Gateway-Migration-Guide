@@ -1,0 +1,102 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint & Schema Validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run shellcheck
+        run: shellcheck -x -P scripts scripts/*.sh tests/*.sh
+
+      - name: Install yamllint & kubeconform
+        run: |
+          pip install --quiet yamllint
+          curl -fsSL https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz \
+            | tar -xz -C /usr/local/bin kubeconform
+
+      - name: Lint YAML files
+        run: |
+          yamllint -d "{extends: default, rules: {line-length: {max: 140}, document-start: disable, truthy: disable}}" \
+            kind-config.yaml manifests/ .github/workflows/
+
+      - name: Validate Kubernetes manifests with kubeconform
+        run: |
+          kubeconform -strict -ignore-missing-schemas -summary \
+            manifests/app manifests/ingress manifests/istio manifests/gateway-api
+
+  e2e-migration:
+    name: End-to-End Kind Migration Test
+    needs: lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install CLI tools (kind, kubectl, istioctl)
+        run: make tools
+
+      - name: Phase 1 - Provision cluster & Ingress-NGINX baseline
+        run: |
+          export PATH="${PWD}/.bin:${PATH}"
+          make baseline
+          make validate-baseline
+
+      - name: Phase 2 & 3 - Install Istio side-by-side & verify parity
+        run: |
+          export PATH="${PWD}/.bin:${PATH}"
+          make istio
+          make validate
+
+      - name: Phase 4 - Verify progressive canary split (50/50 -> 0/100)
+        run: |
+          export PATH="${PWD}/.bin:${PATH}"
+          make canary V1=50 V2=50
+          CANARY_SAMPLES=40 make validate-canary
+          make canary V1=0 V2=100
+          CANARY_SAMPLES=20 make validate-canary
+
+      - name: Bonus - Verify portable Kubernetes Gateway API HTTPRoute
+        run: |
+          export PATH="${PWD}/.bin:${PATH}"
+          make gateway-api
+          make validate-gateway-api
+
+      - name: Phase 5 - Decommission Ingress-NGINX & enforce STRICT mTLS
+        run: |
+          export PATH="${PWD}/.bin:${PATH}"
+          YES=true make decommission
+          make validate-post-migration
+
+      - name: Verify rollback restores Ingress-NGINX coexistence
+        run: |
+          export PATH="${PWD}/.bin:${PATH}"
+          make rollback
+          make validate
+
+      - name: Dump cluster diagnostics on failure
+        if: failure()
+        run: |
+          export PATH="${PWD}/.bin:${PATH}"
+          kubectl get pods -A || true
+          kubectl get svc -A || true
+          kubectl get gateway,virtualservice,destinationrule,peerauthentication,authorizationpolicy -A || true
+
+      - name: Cleanup Kind cluster
+        if: always()
+        run: |
+          export PATH="${PWD}/.bin:${PATH}"
+          make down

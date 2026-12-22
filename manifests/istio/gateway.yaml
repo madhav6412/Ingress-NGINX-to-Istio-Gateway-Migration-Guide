@@ -1,15 +1,32 @@
-apiVersion: networking.istio.io/v1alpha3
+apiVersion: networking.istio.io/v1
 kind: Gateway
 metadata:
-  name: httpbin-gateway
-  namespace: lab-istio
+  name: migration-gateway
+  namespace: apps
 spec:
   selector:
     istio: ingressgateway
   servers:
-  - port:
-      number: 80
-      name: http
-      protocol: HTTP
-    hosts:
-    - "app.istio.local"
+    - port:
+        number: 80
+        name: http
+        protocol: HTTP
+      hosts:
+        - "app.istio.local"
+        - "echo.istio.local"
+        - "app.local"
+        - "echo.local"
+    - port:
+        number: 443
+        name: https
+        protocol: HTTPS
+      tls:
+        mode: SIMPLE
+        # Secret must live in istio-system (the gateway proxy namespace).
+        credentialName: lab-tls
+        minProtocolVersion: TLSV1_2
+      hosts:
+        - "app.istio.local"
+        - "echo.istio.local"
+        - "app.local"
+        - "echo.local"

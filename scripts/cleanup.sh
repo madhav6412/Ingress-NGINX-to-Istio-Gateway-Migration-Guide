@@ -1,15 +1,18 @@
-#!/bin/bash
+#!/usr/bin/env bash
 set -euo pipefail
 
-CLUSTER_NAME="ingress-istio-migration"
+# shellcheck source=common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
-echo "Tearing down kind cluster '${CLUSTER_NAME}'..."
-if kind get clusters | grep -q "^${CLUSTER_NAME}$"; then
+require_cmd kind
+
+log "Tearing down Kind cluster '${CLUSTER_NAME}'..."
+if kind get clusters | grep -qx "${CLUSTER_NAME}"; then
   kind delete cluster --name "${CLUSTER_NAME}"
-  echo "Kind cluster deleted."
+  ok "Kind cluster deleted."
 else
-  echo "Cluster '${CLUSTER_NAME}' does not exist. Nothing to clean."
+  log "Cluster '${CLUSTER_NAME}' does not exist."
 fi
 
-rm -rf .bin
-echo "Environment cleanup complete."
+rm -rf "${BIN_DIR}" "${CERTS_DIR}"
+ok "Local cleanup complete."

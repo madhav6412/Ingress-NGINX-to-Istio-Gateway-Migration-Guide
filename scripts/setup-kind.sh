@@ -1,20 +1,31 @@
-#!/bin/bash
+#!/usr/bin/env bash
 set -euo pipefail
 
-CLUSTER_NAME="ingress-istio-migration"
+# shellcheck source=common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
-echo "[1/5] Checking prerequisites..."
-command -v docker >/dev/null 2>&1 || { echo >&2 "Error: docker is required but not installed."; exit 1; }
-command -v kind >/dev/null 2>&1 || { echo >&2 "Error: kind is required but not installed."; exit 1; }
-command -v kubectl >/dev/null 2>&1 || { echo >&2 "Error: kubectl is required but not installed."; exit 1; }
+require_cmd docker
+require_cmd kind
+require_cmd kubectl
 
-if kind get clusters | grep -q "^${CLUSTER_NAME}$"; then
-  echo "Cluster '${CLUSTER_NAME}' already exists. Deleting existing cluster..."
-  kind delete cluster --name "${CLUSTER_NAME}"
+RECREATE="${RECREATE:-false}"
+
+if kind get clusters | grep -qx "${CLUSTER_NAME}"; then
+  if [[ "${RECREATE}" == "true" ]]; then
+    warn "RECREATE=true set; deleting existing cluster '${CLUSTER_NAME}'..."
+    kind delete cluster --name "${CLUSTER_NAME}"
+  else
+    ok "Kind cluster '${CLUSTER_NAME}' already exists (set RECREATE=true to rebuild)."
+    kubectl config use-context "${KUBE_CONTEXT}" >/dev/null
+    exit 0
+  fi
 fi
 
-echo "Creating kind cluster '${CLUSTER_NAME}' with host port mappings 80/443..."
-kind create cluster --name "${CLUSTER_NAME}" --config kind-config.yaml
+log "Creating Kind cluster '${CLUSTER_NAME}' with isolated port mappings..."
+kind create cluster \
+  --name "${CLUSTER_NAME}" \
+  --config "${REPO_ROOT}/kind-config.yaml" \
+  --wait 120s
 
-kubectl cluster-info --context "kind-${CLUSTER_NAME}"
-echo "Kind cluster '${CLUSTER_NAME}' created successfully."
+kubectl cluster-info --context "${KUBE_CONTEXT}"
+ok "Kind cluster '${CLUSTER_NAME}' is ready."

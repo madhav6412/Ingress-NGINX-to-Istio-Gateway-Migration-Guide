@@ -1,0 +1,25 @@
+# Portable Kubernetes Gateway API equivalent (gateway.networking.k8s.io/v1).
+# Istio automatically provisions a Deployment and Service named
+# 'k8s-gateway-istio' in the 'istio-ingress' namespace.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: istio-ingress
+  labels:
+    app.kubernetes.io/part-of: ingress-istio-migration
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: k8s-gateway
+  namespace: istio-ingress
+spec:
+  gatewayClassName: istio
+  listeners:
+    - name: http
+      port: 80
+      protocol: HTTP
+      hostname: "*.gw.local"
+      allowedRoutes:
+        namespaces:
+          from: All

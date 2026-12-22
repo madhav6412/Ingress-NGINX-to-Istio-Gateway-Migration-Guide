@@ -1,0 +1,10 @@
+# Applied in Phase 5 after Ingress-NGINX is decommissioned to enforce
+# end-to-end encrypted mTLS across all workloads in the apps namespace.
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: apps-mtls-policy
+  namespace: apps
+spec:
+  mtls:
+    mode: STRICT

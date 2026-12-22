@@ -1,38 +1,34 @@
-#!/bin/bash
+#!/usr/bin/env bash
 set -euo pipefail
 
-ISTIO_VERSION="1.24.1"
-ARCH=$(uname -m)
-OS=$(uname -s | tr '[:upper:]' '[:lower:]')
+# shellcheck source=common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
-case "${ARCH}" in
-  x86_64)  ISTIO_ARCH="amd64" ;;
-  aarch64|arm64) ISTIO_ARCH="arm64" ;;
-  *) echo >&2 "Unsupported architecture: ${ARCH}"; exit 1 ;;
-esac
-
-BIN_DIR="$(pwd)/.bin"
+OS="$(detect_os)"
+ARCH="$(detect_arch)"
 mkdir -p "${BIN_DIR}"
-export PATH="${BIN_DIR}:${PATH}"
 
 if ! command -v istioctl >/dev/null 2>&1; then
-  echo "[3/5] Downloading istioctl v${ISTIO_VERSION} for ${OS}-${ISTIO_ARCH}..."
-  TARBALL_URL="https://github.com/istio/istio/releases/download/${ISTIO_VERSION}/istioctl-${ISTIO_VERSION}-${OS}-${ISTIO_ARCH}.tar.gz"
-  curl -sSL "${TARBALL_URL}" | tar -xz -C "${BIN_DIR}"
+  log "Downloading istioctl v${ISTIO_VERSION} (${OS}/${ARCH})..."
+  TARBALL_URL="https://github.com/istio/istio/releases/download/${ISTIO_VERSION}/istioctl-${ISTIO_VERSION}-${OS}-${ARCH}.tar.gz"
+  curl -fsSL "${TARBALL_URL}" | tar -xz -C "${BIN_DIR}"
   chmod +x "${BIN_DIR}/istioctl"
 fi
 
-echo "Installing Istio using the demo profile..."
-"${BIN_DIR}/istioctl" install --set profile=demo -y
+ISTIOCTL_BIN="$(command -v istioctl)"
+log "Using istioctl: ${ISTIOCTL_BIN} ($(${ISTIOCTL_BIN} version --remote=false 2>/dev/null || echo 'client'))"
 
-echo "Waiting for istiod deployment to be available..."
-kubectl wait --namespace istio-system \
-  --for=condition=available deployment/istiod \
-  --timeout=180s
+log "Running Istio pre-installation cluster checks..."
+"${ISTIOCTL_BIN}" x precheck || warn "Precheck reported warnings; continuing install."
 
-echo "Waiting for istio-ingressgateway deployment to be available..."
-kubectl wait --namespace istio-system \
-  --for=condition=available deployment/istio-ingressgateway \
-  --timeout=180s
+log "Installing Istio control plane and NodePort Ingress Gateway..."
+"${ISTIOCTL_BIN}" install -f "${REPO_ROOT}/manifests/istio/istio-operator.yaml" -y
 
-echo "Istio control plane and Ingress Gateway are operational."
+log "Waiting for istiod and istio-ingressgateway deployments..."
+kubectl -n istio-system wait --for=condition=available deployment/istiod --timeout=180s
+kubectl -n istio-system wait --for=condition=available deployment/istio-ingressgateway --timeout=180s
+
+# Sync TLS secret into istio-system (required by Istio Gateway credentialName).
+bash "${REPO_ROOT}/scripts/generate-certs.sh" istio-system
+
+ok "Istio control plane and Gateway are reachable on localhost:${ISTIO_HTTP_PORT} (HTTP) and localhost:${ISTIO_HTTPS_PORT} (HTTPS)."

@@ -1,0 +1,6 @@
+.bin/
+.certs/
+*.log
+.DS_Store
+*.swp
+*~
