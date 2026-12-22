@@ -25,7 +25,7 @@ flowchart LR
         end
 
         subgraph Apps["Namespace: apps (istio-injection: enabled)"]
-            HTTPBIN["httpbin<br/>(go-httpbin v2.26.0)"]
+            HTTPBIN["httpbin<br/>(go-httpbin 2.26.0)"]
             ECHOV1["echo-v1"]
             ECHOV2["echo-v2"]
         end

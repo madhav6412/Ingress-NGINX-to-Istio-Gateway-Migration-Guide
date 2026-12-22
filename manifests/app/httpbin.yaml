@@ -32,7 +32,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: httpbin
-          image: ghcr.io/mccutchen/go-httpbin:v2.26.0
+          image: ghcr.io/mccutchen/go-httpbin:2.26.0
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
