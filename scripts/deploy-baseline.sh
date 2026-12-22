@@ -23,4 +23,7 @@ log "Applying baseline Ingress-NGINX routing rules..."
 kubectl apply -f "${REPO_ROOT}/manifests/ingress/ingress.yaml"
 kubectl apply -f "${REPO_ROOT}/manifests/ingress/ingress-echo.yaml"
 
+wait_for_http "Ingress-NGINX httpbin route" "http://127.0.0.1:${NGINX_HTTP_PORT}/get" "app.local" "200" 30
+wait_for_http "Ingress-NGINX echo route" "http://127.0.0.1:${NGINX_HTTP_PORT}/" "echo.local" "200" 30
+
 ok "Phase 1 baseline deployed. Run 'make validate-baseline' to verify Ingress-NGINX routing."

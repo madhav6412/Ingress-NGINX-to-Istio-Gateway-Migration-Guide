@@ -27,4 +27,7 @@ if command -v istioctl >/dev/null 2>&1; then
   istioctl analyze -n apps || warn "istioctl analyze reported findings (review above)."
 fi
 
+wait_for_http "Istio Gateway httpbin route" "http://127.0.0.1:${ISTIO_HTTP_PORT}/get" "app.istio.local" "200" 30
+wait_for_http "Istio Gateway echo route" "http://127.0.0.1:${ISTIO_HTTP_PORT}/" "echo.istio.local" "200" 30
+
 ok "Phase 2 complete: Istio Gateway routes are live alongside Ingress-NGINX."

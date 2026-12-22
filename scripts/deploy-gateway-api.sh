@@ -44,4 +44,6 @@ kubectl -n istio-ingress patch service k8s-gateway-istio \
 kubectl apply -f "${REPO_ROOT}/manifests/gateway-api/httproute.yaml"
 kubectl -n istio-ingress wait --for=condition=Programmed gateway/k8s-gateway --timeout=120s
 
+wait_for_http "Gateway API HTTPRoute" "http://127.0.0.1:${GW_API_HTTP_PORT}/get" "app.gw.local" "200" 30
+
 ok "Gateway API HTTPRoute is live at localhost:${GW_API_HTTP_PORT} (Host: app.gw.local)."

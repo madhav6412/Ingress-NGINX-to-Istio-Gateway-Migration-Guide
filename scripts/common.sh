@@ -57,3 +57,24 @@ detect_arch() {
     *) die "Unsupported architecture: ${machine}" ;;
   esac
 }
+
+wait_for_http() {
+  local label="$1"
+  local url="$2"
+  local host="$3"
+  local expected_status="${4:-200}"
+  local max_attempts="${5:-30}"
+  local status=""
+
+  log "Waiting for ${label} (${host} -> HTTP ${expected_status})..."
+  for _ in $(seq 1 "${max_attempts}"); do
+    status="$(curl -s -o /dev/null -w '%{http_code}' -H "Host: ${host}" --max-time 3 "${url}" 2>/dev/null || true)"
+    if [[ "${status}" == "${expected_status}" ]]; then
+      ok "${label} is ready (HTTP ${status})."
+      return 0
+    fi
+    sleep 2
+  done
+
+  die "Timed out waiting for ${label} (${host} at ${url}); last status: ${status:-000}"
+}

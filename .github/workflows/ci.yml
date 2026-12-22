@@ -93,7 +93,10 @@ jobs:
           export PATH="${PWD}/.bin:${PATH}"
           kubectl get pods -A || true
           kubectl get svc -A || true
+          kubectl get ingress -A || true
           kubectl get gateway,virtualservice,destinationrule,peerauthentication,authorizationpolicy -A || true
+          kubectl -n ingress-nginx logs -l app.kubernetes.io/component=controller --tail=40 || true
+          curl -sS -D - -H "Host: app.local" http://127.0.0.1:8080/get | head -n 20 || true
 
       - name: Cleanup Kind cluster
         if: always()

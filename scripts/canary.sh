@@ -44,4 +44,5 @@ kubectl -n apps patch virtualservice echo-virtualservice \
     }
   }"
 
+sleep 2
 ok "Updated echo-virtualservice weights: v1=${V1_WEIGHT}%, v2=${V2_WEIGHT}%."

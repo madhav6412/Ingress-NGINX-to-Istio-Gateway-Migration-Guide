@@ -17,5 +17,7 @@ log "Reapplying baseline Ingress resources..."
 kubectl apply -f "${REPO_ROOT}/manifests/ingress/ingress.yaml"
 kubectl apply -f "${REPO_ROOT}/manifests/ingress/ingress-echo.yaml"
 
+wait_for_http "Ingress-NGINX httpbin route (post-rollback)" "http://127.0.0.1:${NGINX_HTTP_PORT}/get" "app.local" "200" 30
+
 ok "Rollback complete. Both Ingress-NGINX and Istio Gateway are serving traffic."
 log "Run 'make validate' to verify parity across both controllers."
